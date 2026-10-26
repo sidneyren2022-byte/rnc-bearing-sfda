@@ -141,9 +141,72 @@ def session_peers(tags, S):
 
 
 # ============================================================================ 主流程
+# ----------------------------------------------------------------------------- MAPU
+class TemporalImputer(torch.nn.Module):
+    """MAPU 的时间插补网络：单层 LSTM，在骨干网络池化前的时间特征序列上恢复被遮挡片段的特征。"""
+
+    def __init__(self, c):
+        super().__init__()
+        self.rnn = torch.nn.LSTM(input_size=c, hidden_size=c, batch_first=True)
+
+    def forward(self, s):                     # s: (B, C, T)
+        out, _ = self.rnn(s.transpose(1, 2))
+        return out.transpose(1, 2)
+
+
+def seq_forward(model, x):
+    """返回 (logits, 时间特征序列)；时间特征 = LiteWDCNN 在全局平均池化之前的输出 (B, C, T)。"""
+    s = model.F.net[:-2](x)
+    f = model.B(model.F.net[-2:](s))
+    return model.C(f), s
+
+
+def temporal_mask(x, n_splits, n_masked):
+    """把每个窗口等分为 n_splits 段，随机将其中 n_masked 段置零（每个样本独立随机）。"""
+    B, C, L = x.shape
+    seg = L // n_splits
+    xm = x.clone()
+    idx = torch.rand(B, n_splits, device=x.device).argsort(1)[:, :n_masked]
+    for k in range(n_masked):
+        start = idx[:, k] * seg
+        pos = torch.arange(L, device=x.device)[None, :]
+        m = (pos >= start[:, None]) & (pos < (start + seg)[:, None])
+        xm = xm.masked_fill(m[:, None, :], 0.0)
+    return xm
+
+
+def get_imputer(model, a, dev):
+    """源端步骤：在源域训练数据上训练插补网络（源模型保持冻结，保证所有方法共用同一个源模型）。
+    结果缓存到 ckpt/imputer_<src>_w<width>_s<seed>.pt，不同目标域、不同超参数设置复用同一个插补网络。"""
+    path = os.path.join(a.ckpt, f"imputer_{a.src}_w{a.width}_s{a.seed}.pt")
+    c = model.F.out_dim
+    imp = TemporalImputer(c).to(dev)
+    if os.path.exists(path):
+        imp.load_state_dict(torch.load(path, map_location=dev))
+        return imp
+    set_seed(a.seed)
+    ds, _ = load_domain(a.data_root, a.src)
+    dl_s = loader(ds["X_train"], ds["y_train"], 64, True)
+    opt_i = torch.optim.Adam(imp.parameters(), lr=1e-3, weight_decay=1e-4)
+    model.eval()
+    for ep in range(a.imp_epochs):
+        tot = 0.0
+        for x, _, _ in dl_s:
+            x = x.to(dev)
+            with torch.no_grad():
+                _, s = seq_forward(model, x)
+                _, sm = seq_forward(model, temporal_mask(x, a.mask_splits, a.mask_n))
+            loss = F.mse_loss(imp(sm), s)
+            opt_i.zero_grad(); loss.backward(); opt_i.step(); tot += loss.item()
+        if ep % 5 == 0 or ep == a.imp_epochs - 1:
+            print(f"  [MAPU 源端插补网络] ep {ep:2d} mse {tot / len(dl_s):.4f}")
+    torch.save(imp.state_dict(), path)
+    return imp
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--method", required=True, choices=["shot", "nrc", "aad", "rnc", "ours"])
+    ap.add_argument("--method", required=True, choices=["shot", "nrc", "aad", "rnc", "mapu", "ours"])
     ap.add_argument("--data_root", default="data/processed")
     ap.add_argument("--src", required=True)
     ap.add_argument("--tgt", required=True)
@@ -185,6 +248,13 @@ def main():
     ap.add_argument("--save_feats", action="store_true", help="保存适应前后目标测试特征，供 t-SNE")
     ap.add_argument("--test_snr", type=int, nargs="*", default=[], help="如 -4 0 4 8，噪声鲁棒性实验")
     ap.add_argument("--save_model", action="store_true", help="保存适应后的模型（部署实验用）")
+    # MAPU（Ragab et al., KDD 2023）：时间插补任务 + 信息最大化；默认权重取自其官方代码中 FD（PU 数据）配置
+    ap.add_argument("--ent_w", type=float, default=0.8467, help="MAPU：熵损失权重")
+    ap.add_argument("--im_w", type=float, default=0.2983, help="MAPU：多样性（平均预测熵）权重")
+    ap.add_argument("--tov_w", type=float, default=0.169, help="MAPU：时间插补损失权重")
+    ap.add_argument("--mask_splits", type=int, default=8, help="MAPU：把窗口等分成几段")
+    ap.add_argument("--mask_n", type=int, default=1, help="MAPU：每个窗口随机遮挡几段")
+    ap.add_argument("--imp_epochs", type=int, default=20, help="MAPU：源端插补网络训练轮数")
     ap.add_argument("--timing", default="", help="记录适应训练耗时的 CSV（如 results/timing.csv），默认不记录")
     a = ap.parse_args()
     set_seed(a.seed); dev = device()
@@ -224,6 +294,14 @@ def main():
     print(f"[before adaptation] tgt-test acc {r0['acc']:.2f} f1 {r0['f1']:.2f}")
     if a.save_feats:
         dump_feats(model, dl_te, dev, a, "before")
+
+    imputer = None
+    if a.method == "mapu":
+        imputer = get_imputer(model, a, dev)          # 源端步骤，不计入适应耗时
+        imputer.train()   # cuDNN 的 LSTM 反向传播要求处于 train 模式；该 LSTM 没有 dropout，train/eval 输出完全相同，参数仍冻结
+        for p in imputer.parameters():
+            p.requires_grad = False
+        set_seed(a.seed)                              # 无论插补网络是新训练还是读缓存，之后的随机序列都一致
 
     def _sync():
         if torch.cuda.is_available():
@@ -268,6 +346,15 @@ def main():
             if a.method == "shot":
                 out = model(weak_aug(x))
                 loss = a.cls_par * F.cross_entropy(out, pl[idx]) + im_loss(out)
+            elif a.method == "mapu":
+                # MAPU：L = ent_w·熵 − im_w·多样性 + tov_w·MSE(插补器(遮挡后的时间特征), 原始时间特征)
+                out, sq = seq_forward(model, x)
+                _, sqm = seq_forward(model, temporal_mask(x, a.mask_splits, a.mask_n))
+                p = out.softmax(1)
+                pm = p.mean(0)
+                ent = -(p * torch.log(p + 1e-5)).sum(1).mean()
+                div = -(pm * torch.log(pm + 1e-5)).sum()
+                loss = a.ent_w * ent - a.im_w * div + a.tov_w * F.mse_loss(imputer(sqm), sq)
             elif a.method == "nrc":
                 out, f = model(weak_aug(x), return_feat=True)
                 p = out.softmax(1)

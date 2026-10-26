@@ -81,7 +81,7 @@ def fig_sens(path, out):
     d = pd.read_csv(path).groupby("note")["acc"].mean()
     panels = [("Session length S", ["5", "10", "20"], ["S5_F0.5", "S10_F0.5", "S20_F0.5"]),
               ("Spectral weight γ", ["0.25", "0.5", "1"], ["S10_F0.25", "S10_F0.5", "S10_F1"]),
-              ("Neighbours K", ["3", "5", "10"], ["K3_S10_F0.5", "S10_F0.5", "K10_S10_F0.5"])]
+              ("Neighbors K", ["3", "5", "10"], ["K3_S10_F0.5", "S10_F0.5", "K10_S10_F0.5"])]
     fig, axs = plt.subplots(1, 3, figsize=(6.0, 2.0), sharey=True)
     for ax, (t, lab, keys) in zip(axs, panels):
         ys = [d[k] for k in keys]

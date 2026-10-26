@@ -2,9 +2,7 @@
 
 Code for the paper
 
-> Z. Ren, Y. Bao. *Robust source-free domain adaptation for cross-condition bearing fault diagnosis via neighborhood, acquisition-session and spectral consistency.* 
-
-The repository contains the leakage-free data splits for PU, CWRU and JNU, re-implementations of the source-free baselines (SHOT, NRC, AaD) and the UDA references (DAN/MMD, Deep CORAL, DANN, CDAN), the proposed RNC, and every script used for the tables and figures in the paper. All methods share the same backbone (LiteWDCNN, 94.0K parameters), the same source models and the same splits.
+The repository contains the leakage-free data splits for PU, CWRU and JNU, re-implementations of the source-free baselines (SHOT, NRC, AaD, MAPU) and the UDA references (DAN/MMD, Deep CORAL, DANN, CDAN), the proposed RNC, and every script used for the tables and figures in the paper. All methods share the same backbone (LiteWDCNN, 94.0K parameters), the same source models and the same splits.
 
 ```
 ├── data/
@@ -13,13 +11,14 @@ The repository contains the leakage-free data splits for PU, CWRU and JNU, re-im
 │   └── prepare.py           windowing + leakage-free splits -> data/processed/*.npz
 ├── src/common.py            backbone, augmentations, evaluation, per-bearing report
 ├── train_source.py          source model training + source-only results
-├── sfda.py                  SHOT / NRC / AaD / RNC (source-free adaptation)
+├── sfda.py                  SHOT / NRC / AaD / MAPU / RNC (source-free adaptation)
 ├── uda.py                   MMD / CORAL / DANN / CDAN (use source data; reference only)
 ├── run_all.py               batch runner with resume (finished runs are skipped)
 ├── summarize.py             result tables (mean ± std over seeds)
 ├── grid.sh                  all source-free methods under 4 learning-rate / epoch settings
 ├── final.sh                 UDA references, sensitivity, noise, t-SNE, efficiency
 ├── timing.sh                adaptation-time measurement
+├── mapu.sh                  MAPU baseline (4 settings, original setting, noise, timing)
 └── tools/
     ├── fig1_pipeline.py     Fig. 1 (method overview)
     ├── make_figures.py      Fig. 2 (per-bearing heatmap) and Fig. 3 (sensitivity)
@@ -27,6 +26,8 @@ The repository contains the leakage-free data splits for PU, CWRU and JNU, re-im
     ├── check_bearing.py     per-bearing accuracy table and bearing-level error count (Table 4)
     ├── jnu_compare.py       checks the pre-segmented JNU release against the official CSV files
     ├── timing_summary.py    summary of results/timing.csv
+    ├── wilcoxon.py          paired Wilcoxon signed-rank tests (RNC vs. each baseline)
+    ├── compose_tsne.py      three-panel t-SNE figure (Fig. 4)
     ├── efficiency.py        parameters, FLOPs, CPU latency, ONNX export
     └── make_fake_data.py    synthetic data for a quick smoke test
 ```
@@ -90,6 +91,10 @@ bash final.sh 2>&1 | tee logs_final.txt
 
 # Adaptation time (Section 6.8); run with an otherwise idle GPU
 bash timing.sh 2>&1 | tee logs_timing.txt
+
+# MAPU baseline (all settings, original setting, noise, timing) and significance tests
+bash mapu.sh 2>&1 | tee logs_mapu.txt
+python tools/wilcoxon.py
 ```
 
 A single run:

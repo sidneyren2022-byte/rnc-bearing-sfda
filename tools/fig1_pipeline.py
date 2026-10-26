@@ -33,13 +33,13 @@ def main(out):
     R1, R2, R3 = (7.3, 1.6), (4.5, 1.8), (1.9, 1.7)   # 三行的 (y, 高)
 
     # (1) 源端
-    box(ax, 0.4, R1[0], 2.9, R1[1], "Labelled source\nrecordings $(x^s, y^s)$")
+    box(ax, 0.4, R1[0], 2.9, R1[1], "Labeled source\nrecordings")
     box(ax, 0.4, R2[0], 2.9, R2[1], "Supervised training\nLiteWDCNN\n$g$ + $h$")
     box(ax, 0.4, R3[0], 2.9, R3[1], "Released model\n$h\\circ g$ (source\ndata not shared)", fs=7, fc=BLUE_T, ec=BLUE)
     arrow(ax, (1.85, R1[0]), (1.85, R2[0] + R2[1])); arrow(ax, (1.85, R2[0]), (1.85, R3[0] + R3[1]))
 
     # (2) 第 1 行：输入 → 两种视图 → g → h
-    box(ax, 4.2, R1[0], 2.4, R1[1], "Unlabelled\ntarget windows\n+ recording ID")
+    box(ax, 4.2, R1[0], 2.4, R1[1], "Unlabeled\ntarget windows\n+ recording ID")
     box(ax, 7.0, 8.15, 2.5, 0.75, "Weak view")
     box(ax, 7.0, 7.3, 2.5, 0.75, "Strong view\n(band mask + noise)", fs=6.5)
     box(ax, 9.9, R1[0], 1.7, R1[1], "Feature\nextractor $g$\n(trained)", fc=BLUE_T, ec=BLUE)
@@ -55,9 +55,9 @@ def main(out):
     ax.text(10.9, bus + 0.12, "features $f$, predictions $p_w$, $p_s$", fontsize=6.3, color=INK2, ha="center", va="bottom")
 
     # 第 2 行：三个损失
-    L = [(7.0, "Neighbourhood\nterm $\\mathcal{L}_{\\mathrm{nb}}$\nattract $K$-NN,\ndisperse the rest", AQUA_T, "#1baf7a"),
-         (9.55, "Session term $\\mathcal{L}_{\\mathrm{sess}}$\n$S$ consecutive\nwindows of one\nrecording agree", MAG_T, "#e87ba4"),
-         (12.1, "Spectral term $\\mathcal{L}_{\\mathrm{freq}}$\nKL($p_w \\Vert p_s$)\nbetween weak and\nstrong views", ORANGE_T, "#eb6834")]
+    L = [(7.0, "Neighborhood\nterm $\\mathcal{L}_{N}$\nattract $K$-NN,\ndisperse the rest", AQUA_T, "#1baf7a"),
+         (9.55, "Session term $\\mathcal{L}_{S}$\n$S$ consecutive\nwindows of one\nrecording agree", MAG_T, "#e87ba4"),
+         (12.1, "Spectral term $\\mathcal{L}_{F}$\nKL($p_w \\Vert p_s$)\nbetween weak and\nstrong views", ORANGE_T, "#eb6834")]
     for x, t, fc, ec in L:
         box(ax, x, R2[0], 2.35, R2[1], t, fc=fc, ec=ec, fs=6.4)
         arrow(ax, (x + 1.175, bus), (x + 1.175, R2[0] + R2[1]))
@@ -71,8 +71,8 @@ def main(out):
     ax.plot([6.3, 6.3, 6.75], [R3[0] + R3[1], R2[0] + R2[1] / 2, R2[0] + R2[1] / 2], color=INK2, lw=0.9)
     arrow(ax, (6.7, R2[0] + R2[1] / 2), (7.0, R2[0] + R2[1] / 2))
     ax.text(5.5, 4.25, "$K$-NN,\npeers", fontsize=6.2, color=INK2, ha="left", va="center")
-    box(ax, 7.0, R3[0], 7.45, R3[1], "$\\mathcal{L} = \\mathcal{L}_{\\mathrm{nb}} + w_{\\mathrm{sess}}\\,\\mathcal{L}_{\\mathrm{sess}}"
-        " + \\gamma\\,\\mathcal{L}_{\\mathrm{freq}}$\nback-propagate to $g$ only; fixed number of epochs;\nno target labels used",
+    box(ax, 7.0, R3[0], 7.45, R3[1], "$\\mathcal{L} = \\mathcal{L}_{N} + w_{S}\\,\\mathcal{L}_{S}"
+        " + \\gamma\\,\\mathcal{L}_{F}$\nback-propagate to $g$ only; fixed number of epochs;\nno target labels used",
         fc=BLUE_T, ec=BLUE, fs=7.2)
     arrow(ax, (3.3, 2.75), (4.2, 2.75))
     ax.text(3.75, 2.95, "init.", fontsize=6.2, color=INK2, ha="center", va="bottom")
