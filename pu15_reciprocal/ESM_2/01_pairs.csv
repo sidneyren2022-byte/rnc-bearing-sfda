@@ -1,0 +1,11 @@
+pair,group_1,group_2,pair_set,source_groups
+1,G1,G2,initial,G3 G4 G5
+2,G2,G3,initial,G4 G5 G1
+3,G3,G4,initial,G5 G1 G2
+4,G4,G5,initial,G1 G2 G3
+5,G5,G1,initial,G2 G3 G4
+6,G1,G3,added,G2 G4 G5
+7,G1,G4,added,G2 G3 G5
+8,G2,G4,added,G1 G3 G5
+9,G2,G5,added,G1 G3 G4
+10,G3,G5,added,G1 G2 G4

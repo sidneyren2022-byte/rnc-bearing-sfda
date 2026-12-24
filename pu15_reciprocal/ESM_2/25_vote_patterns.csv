@@ -1,0 +1,5 @@
+role,method,different,swapped,full,one_class,one_fault,alarm
+seen,A00,239,155,51,0,0,33
+seen,A11,237,153,51,0,0,35
+unseen,A00,46,30,13,26,26,71
+unseen,A11,50,29,8,58,58,121

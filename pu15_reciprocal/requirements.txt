@@ -1,0 +1,4 @@
+# Install torch==2.5.1 separately using the CPU or CUDA wheel in README.md.
+numpy>=1.26,<2.4
+scipy>=1.11,<1.18
+matplotlib>=3.8,<3.11
