@@ -1,3 +1,6 @@
+> **Reciprocal PU15 evaluation** · [Code, data instructions and verification](pu15_reciprocal/README.md)
+> The reciprocal study exchanges adaptation bearings while scoring fixed test recordings. Target scores informed development. The original RNC commands and results below use an earlier protocol. See the [paired design](pu15_reciprocal/PROTOCOL.md) and [archived comparisons](pu15_reciprocal/ESM_2/README.md).
+
 # RNC: Robust Neighborhood Consistency for Source-Free Cross-Condition Bearing Fault Diagnosis
 
 Code for the paper

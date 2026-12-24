@@ -1,0 +1,10 @@
+rule,scope,n_votes,detected_A00,detected_A11,missed_both,recovered,newly_missed,detected_both,net_detections
+plurality,all,480,417,424,40,23,16,401,7
+plurality,G1_to_G4,24,17,24,0,7,0,17,7
+plurality,other,456,400,400,40,16,16,384,0
+at_least_half,all,480,419,429,36,25,15,404,10
+at_least_half,G1_to_G4,24,17,24,0,7,0,17,7
+at_least_half,other,456,402,405,36,18,15,387,3
+over_half,all,480,418,428,37,25,15,403,10
+over_half,G1_to_G4,24,17,24,0,7,0,17,7
+over_half,other,456,401,404,37,18,15,386,3
